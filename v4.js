@@ -41,6 +41,8 @@
       s.totalStarsEarned = Number(s.stars || 0) + legacySpent;
     }
     s.lastSeen = Number(s.lastSeen || now());
+    const weatherIndex = Number(s.weather);
+    s.weather = Number.isInteger(weatherIndex) && weatherIndex >= 0 && weatherIndex < 10 ? weatherIndex : 0;
     s.version = 4;
   }
 

@@ -305,6 +305,39 @@
   if(oldRenderAll)window.renderAll=function(...args){const r=oldRenderAll.apply(this,args);state();setTimeout(()=>{ensurePanel();appendEndgameForge();updateScene();},0);return r;};
   const oldApply=window.applyCloudSave;
   if(oldApply)window.applyCloudSave=function(data){const r=oldApply(data);state();ensurePanel();appendEndgameForge();updateScene();return r;};
-  function tick(){state();if(!$('v6-world-systems')||!$('v6-collection-host')||!$('v6-season-shop')||!$('v6-wood-catalog')){ensurePanel();appendEndgameForge();}updateScene();}
+  // Keep the base progression and exploration gauges live without rebuilding panels.
+  // This runs from v6's own clock so it remains active even if an older tick is replaced.
+  function refreshProgressGauges(){
+    try {
+      const currentXp=Math.max(0,num(s.xp));
+      const requiredXp=Math.max(1,num(typeof xpNeed==='function'?xpNeed():1,1));
+      const xpPercent=Math.max(0,Math.min(100,currentXp/requiredXp*100));
+      const xpBar=$('xpBar'); if(xpBar) xpBar.style.width=xpPercent.toFixed(2)+'%';
+      const xpText=$('xpText'); if(xpText) xpText.textContent=`経験値 ${fmt(currentXp)} / ${fmt(requiredXp)}`;
+      const topXp=$('xp'); if(topXp) topXp.textContent=`${fmt(currentXp)} / ${fmt(requiredXp)}`;
+      const level=$('level'); if(level) level.textContent=String(s.level);
+      const points=$('skillPoints'); if(points) points.textContent=`スキルポイント ${fmt(s.skillPoints)}`;
+
+      const start=num(s.exploreStart), end=num(s.exploreEnd), now=Date.now();
+      const bar=$('exploreBar'), status=$('exploreStatus'), button=$('exploreBtn');
+      if(end>start && end>now){
+        const ratio=Math.max(0,Math.min(1,(now-start)/(end-start)));
+        if(bar) bar.style.width=(ratio*100).toFixed(2)+'%';
+        if(status) status.textContent=`探索中… 残り ${Math.ceil((end-now)/1000)}秒`;
+        if(button){button.disabled=true;button.textContent='探索中…';}
+      } else if(end>start && end<=now){
+        if(bar) bar.style.width='100%';
+        if(status) status.textContent='探索完了！';
+        if(button){button.disabled=true;button.textContent='探索完了処理中…';}
+      } else {
+        if(bar) bar.style.width='0%';
+        if(status) status.textContent='準備完了';
+        if(button){button.disabled=false;button.textContent='探索に出発';}
+      }
+    } catch(error) {
+      console.warn('[progress-gauges] refresh skipped:',error);
+    }
+  }
+  function tick(){state();if(!$('v6-world-systems')||!$('v6-collection-host')||!$('v6-season-shop')||!$('v6-wood-catalog')){ensurePanel();appendEndgameForge();}updateScene();refreshProgressGauges();}
   tick();setInterval(tick,1000);
 })();
