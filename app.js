@@ -49,7 +49,7 @@ const axeNames=["古い斧","鉄の斧","鋼の斧","銀の斧","氷結の斧","
 const axeCosts=[0,120,600,2500,12000,60000,300000,1500000];
 const weatherList=[["❄️","雪","普通の天気。"],["🌨️","大雪","木材の経験値 +25%。"],["☀️","晴れ","売却価格 +20%。"],["🌬️","吹雪","探索報酬 +30%。"],["🌌","オーロラ","クリティカル率 +5%。"]];
 function save(){s.lastSeen=Date.now();localStorage.setItem("snowWoodSave",JSON.stringify(s))}
-function load(){try{let d=JSON.parse(localStorage.getItem("snowWoodSave"));if(d)s={...defaults(),...d,up:{...defaults().up,...d.up}}}catch(e){};s.logType=Math.max(0,Math.min(woods.length-1,s.logType));if(!s.logHp||s.logHp<=0)s.logHp=woods[s.logType].hp;if(!Number.isFinite(s.lastSeen))s.lastSeen=Date.now()}
+function load(){try{let d=JSON.parse(localStorage.getItem("snowWoodSave"));if(d)s={...defaults(),...d,up:{...defaults().up,...(d.up||{})}}}catch(e){};s.logType=Math.max(0,Math.min(woods.length-1,Math.floor(Number(s.logType)||0)));s.weather=Math.max(0,Math.min(weatherList.length-1,Math.floor(Number(s.weather)||0)));if(!s.logHp||s.logHp<=0)s.logHp=woods[s.logType].hp;if(!Number.isFinite(s.lastSeen))s.lastSeen=Date.now()}
 function cost(base,lv){return Math.floor(base*Math.pow(1.48,lv))}
 function damage(){return Math.max(1,Math.floor((1+s.up.power*2+s.axe*3)*(s.skills.includes("keen")?1.1:1)*(1+s.stars*.08)))}
 function critChance(){return Math.min(75,5+s.up.crit*2+(s.skills.includes("focus")?3:0)+(s.weather===4?5:0))}
@@ -74,7 +74,7 @@ function chop(){let now=Date.now();if(now-s.lastChop<75)return;s.combo=now-s.las
 function buyUpgrade(id,fromShop=false){let u=upgrades.find(x=>x.id===id),lv=s.up[id],c=cost(u.base,lv);if(s.money<c){toast("お金が足りない！");return} s.money-=c;s.up[id]++;toast(`${u.name}を強化した！`);renderAll();save()}
 function buyAxe(){let n=s.axe+1;if(n>=axeNames.length){toast("斧は最高ランクだ！");return}let c=axeCosts[n];if(s.money<c){toast("お金が足りない！");return}s.money-=c;s.axe=n;toast(`${axeNames[n]}を手に入れた！`);renderAll();save()}
 function renderTop(){$("money").textContent=Math.floor(s.money).toLocaleString()+" G";$("wood").textContent=s.wood.toLocaleString();$("levelTop").textContent=s.level;$("totalLogs").textContent=s.totalLogs.toLocaleString();$("damage").textContent=damage().toLocaleString();$("crit").textContent=critChance()+"%";$("xp").textContent=`${s.xp.toLocaleString()} / ${xpNeed().toLocaleString()}`}
-function renderScene(){let w=woods[s.logType];$("woodName").textContent=w.name;$("logHpText").textContent=`耐久 ${Math.max(0,s.logHp)} / ${w.hp}`;$("hpLabel").textContent=`${Math.max(0,s.logHp)} / ${w.hp}`;$("hpBar").style.width=Math.max(0,s.logHp/w.hp*100)+"%";$("combo").textContent=`🔥 ${s.combo} COMBO`;let [ico,name,desc]=weatherList[s.weather];$("weather").textContent=ico+" "+name;$("weatherLine").textContent=desc}
+function renderScene(){let w=woods[s.logType];$("woodName").textContent=w.name;$("logHpText").textContent=`耐久 ${Math.max(0,s.logHp)} / ${w.hp}`;$("hpLabel").textContent=`${Math.max(0,s.logHp)} / ${w.hp}`;$("hpBar").style.width=Math.max(0,s.logHp/w.hp*100)+"%";$("combo").textContent=`🔥 ${s.combo} COMBO`;s.weather=Math.max(0,Math.min(weatherList.length-1,Math.floor(Number(s.weather)||0)));let [ico,name,desc]=weatherList[s.weather];$("weather").textContent=ico+" "+name;$("weatherLine").textContent=desc}
 function card(icon,name,desc,meta,button,disabled=false){return `<div class="upgrade-card"><div class="upgrade-icon">${icon}</div><div class="upgrade-copy"><b>${name}</b><p>${desc}</p><small>${meta}</small></div>${button?button:""}</div>`}
 function renderGrowth(){$("level").textContent=s.level;$("skillPoints").textContent=`スキルポイント ${s.skillPoints}`;$("xpText").textContent=`経験値 ${s.xp.toLocaleString()} / ${xpNeed().toLocaleString()}`;$("xpBar").style.width=s.xp/xpNeed()*100+"%";
  $("upgradeGrid").innerHTML=upgrades.map(u=>{let c=cost(u.base,s.up[u.id]);return card(u.icon,u.name,u.desc,`Lv.${s.up[u.id]}　次の強化 ${c.toLocaleString()} G`,`<button ${s.money<c?"disabled":""} onclick="buyUpgrade('${u.id}')">強化</button>`)}).join("");
@@ -110,10 +110,6 @@ $("exportBtn").onclick=()=>modal(`<h2>セーブコード</h2><p>このコード�
 $("importBtn").onclick=()=>modal(`<h2>セーブコード読み込み</h2><p>現在のセーブデータは上書きされます。</p><textarea id="loadCode" placeholder="セーブコードを貼り付け"></textarea><button class="primary" onclick="importSave()">読み込む</button>`);
 function importSave(){try{s={...defaults(),...JSON.parse(decodeURIComponent(escape(atob($("loadCode").value.trim()))))};if(window.ensureWoodcutterV4)window.ensureWoodcutterV4();save();closeModal();renderAll();toast("セーブデータを読み込んだ！")}catch(e){toast("コードが正しくないみたい…")}}
 $("resetBtn").onclick=()=>{if(confirm("本当に最初からやり直す？セーブデータも消えるよ。")){localStorage.removeItem("snowWoodSave");s=defaults();if(window.ensureWoodcutterV4)window.ensureWoodcutterV4();renderAll();save();toast("新しい木こり生活の始まり！")}};
-load();chooseWood();renderAll();
-if(s.dailyDay!==new Date().toDateString()){s.dailyDay=new Date().toDateString();s.dailyClaim=false;s.dailyProgress=0}
-setInterval(()=>window.tick?window.tick():tick(),1000);setInterval(()=>{if(window.changeWeather)window.changeWeather();else{s.weather=(s.weather+1)%weatherList.length;renderScene();renderForest();save()}},90000);
-
 // Public bridge for the cloud-save module. The actual game state remains private to this script.
 window.getWoodcutterSave = () => JSON.parse(JSON.stringify(s));
 window.applyCloudSave = (data) => {
@@ -128,3 +124,9 @@ window.applyCloudSave = (data) => {
   if (!Array.isArray(s.achievements)) s.achievements = [];
   save(); renderAll();
 };
+
+load();chooseWood();renderAll();
+if(s.dailyDay!==new Date().toDateString()){s.dailyDay=new Date().toDateString();s.dailyClaim=false;s.dailyProgress=0}
+setInterval(()=>window.tick?window.tick():tick(),1000);setInterval(()=>{if(window.changeWeather)window.changeWeather();else{s.weather=(s.weather+1)%weatherList.length;renderScene();renderForest();save()}},90000);
+
+

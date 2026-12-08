@@ -2,6 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const status = (msg) => { const el=$('cloudStatus'); if(el) el.textContent=msg; };
   const message = (msg) => { const el=$('cloudMessage'); if(el) el.textContent=msg; };
+  const localSave = () => { if (typeof window.getWoodcutterSave !== 'function') throw new Error('ゲーム本体のセーブ機能を初期化できません。ページを再読み込みしてください。'); return window.getWoodcutterSave(); };
   const pendingKey = 'snowWoodCloudPending';
   let user=null, client=null, busy=false, pending=false, timer=null, lastCloudAt=null, syncing=false, nextRetryAt=0;
   try{pending=localStorage.getItem(pendingKey)==='1'}catch(e){}
@@ -47,11 +48,11 @@
     markPending();
     if(!user||!navigator.onLine||timer)return;
     delay=Math.max(delay,nextRetryAt-Date.now());
-    timer=setTimeout(async()=>{timer=null;if(!user||!navigator.onLine)return;await writeCloud(window.getWoodcutterSave());},delay);
+    timer=setTimeout(async()=>{timer=null;if(!user||!navigator.onLine)return;try{await writeCloud(localSave());}catch(e){message(`クラウド同期を保留しました：${e.message}`);}},delay);
   }
   async function syncAfterLogin(){
     const remote=await getProfile();
-    const local=window.getWoodcutterSave();
+    const local=localSave();
     if(!remote){
       const saved=await writeCloud(local);
       if(saved)message('このアカウントの初回クラウドセーブを作成しました。');
@@ -80,7 +81,7 @@
     if(list)list.innerHTML='<div class="ranking-empty">ランキングを読み込み中…</div>';
     // Publish the latest local snapshot before displaying the board. This makes
     // an explicit ranking refresh update the signed-in player's row immediately.
-    if(user){try{await publishLeaderboard(window.getWoodcutterSave());}catch(publishError){if(state)state.textContent=`ランキング登録を保留中：${publishError.message}`;}}
+    if(user){try{await publishLeaderboard(localSave());}catch(publishError){if(state)state.textContent=`ランキング登録を保留中：${publishError.message}`;}}
     const allowed=['total_logs','player_level','total_stars','total_money'];if(!allowed.includes(metric))metric='total_logs';
     try{
       const {data,error}=await client.from('leaderboard_profiles').select('player_name,player_level,total_logs,total_stars,total_money,updated_at').order(metric,{ascending:false}).limit(50);
@@ -107,13 +108,13 @@
       if(error)return message(`ログインできませんでした：${error.message}`);user=data.user;setButtons();try{await syncAfterLogin()}catch(e){message(`クラウドセーブ確認エラー：${e.message}`)};
     };
     $('signOutBtn').onclick=async()=>{await client.auth.signOut();user=null;setButtons();status('ログアウトしました。端末内の自動保存は継続します。')};
-    $('cloudSaveBtn').onclick=()=>writeCloud(window.getWoodcutterSave());
+    $('cloudSaveBtn').onclick=()=>writeCloud(localSave());
     $('cloudLoadBtn').onclick=async()=>{if(!confirm('現在の端末データをクラウドの内容で置き換えますか？'))return;try{const remote=await getProfile();if(!remote)return message('クラウドセーブがありません。');window.applyCloudSave(remote.save_data);clearPending();message('クラウドから復元しました。')}catch(e){message(`復元できませんでした：${e.message}`)}};
     const originalSave=window.save;
     if(typeof originalSave==='function')window.save=function(...args){const result=originalSave.apply(this,args);if(user)scheduleSync(3000);return result};
     async function reconnectSync(){
       if(!user||!navigator.onLine||syncing)return;syncing=true;
-      try{const remote=await getProfile(),local=window.getWoodcutterSave();
+      try{const remote=await getProfile(),local=localSave();
         if(remote&&Date.parse(remote.updated_at||'')>(Number(local.lastSeen||0)+3000)){
           const keepLocal=confirm('オフライン中に別端末から更新されたクラウドデータがあります。\nOK：この端末のオフライン進行を優先してクラウドへ保存\nキャンセル：別端末のクラウドデータを復元');
           if(keepLocal)await writeCloud(local);else{window.applyCloudSave(remote.save_data);clearPending();}
