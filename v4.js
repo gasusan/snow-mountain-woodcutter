@@ -82,6 +82,12 @@
     ['🌠','星降る夜（超レア）','クリティカルダメージが大きく上昇する。']
   );
 
+  // Always resolve a valid climate before rendering or displaying notifications.
+  const safeWeatherIndex = () => {
+    const index = Number(s.weather);
+    return Number.isInteger(index) && index >= 0 && index < weatherList.length ? index : 0;
+  };
+
   // ---- Offline progress. The browser save is already local-first; simulate away-time once. ----
   function processOfflineProgress() {
     const elapsed = Math.max(0, Math.min(12 * 3600, (now() - s.lastSeen) / 1000));
@@ -299,8 +305,8 @@
     else if(r<.27)s.weather=5+Math.floor(Math.random()*3);
     else s.weather=Math.floor(Math.random()*5);
     renderScene();renderForest();save();
-    if(s.weather>=8)toast(`✨ 超レア気候「${weatherList[s.weather][1]}」が発生！`);
-    else if(s.weather>=5)toast(`🌨️ 気候変化：${weatherList[s.weather][1]}（少し不利な効果）`);
+    if(s.weather>=8)toast(`✨ 超レア気候「${weatherList[safeWeatherIndex()][1]}」が発生！`);
+    else if(s.weather>=5)toast(`🌨️ 気候変化：${weatherList[safeWeatherIndex()][1]}（少し不利な効果）`);
   };
 
   // ---- Ranking panel is backed by cloud.js; it remains browsable while logged out. ----
@@ -319,11 +325,11 @@
   const oldRenderTopV4=window.renderTop||renderTop;
   window.renderTop=function(){oldRenderTopV4();const totalLogsEl=$('totalLogs');if(totalLogsEl)totalLogsEl.textContent=fmt(s.lifetimeLogs||s.totalLogs);const levelLine=document.querySelector('.level-line b');if(levelLine)levelLine.innerHTML=`プレイヤーレベル <span id="level">${s.level}</span>`;};
   const oldRenderSceneV4=window.renderScene||renderScene;
-  window.renderScene=function(){oldRenderSceneV4();const scene=document.querySelector('.scene');if(scene){scene.classList.remove('weather-snow','weather-blizzard','weather-sun','weather-wind','weather-aurora','weather-freeze','weather-fog','weather-gale','weather-crystal','weather-starfall');scene.classList.add(['weather-snow','weather-blizzard','weather-sun','weather-wind','weather-aurora','weather-freeze','weather-fog','weather-gale','weather-crystal','weather-starfall'][s.weather]||'weather-snow');}const line=$('weatherLine');if(line)line.textContent=weatherList[s.weather][2];};
+  window.renderScene=function(){oldRenderSceneV4();const scene=document.querySelector('.scene');if(scene){scene.classList.remove('weather-snow','weather-blizzard','weather-sun','weather-wind','weather-aurora','weather-freeze','weather-fog','weather-gale','weather-crystal','weather-starfall');scene.classList.add(['weather-snow','weather-blizzard','weather-sun','weather-wind','weather-aurora','weather-freeze','weather-fog','weather-gale','weather-crystal','weather-starfall'][s.weather]||'weather-snow');}const line=$('weatherLine');if(line)line.textContent=weatherList[safeWeatherIndex()][2];};
 
   // Render weather effects in the forest tab.
   const oldRenderForestV4=window.renderForest||renderForest;
-  window.renderForest=function(){oldRenderForestV4();const detail=$('weatherDetail');if(detail){const [icon,name,desc]=weatherList[s.weather];detail.innerHTML=`<b>${icon} ${name}</b><p>${desc} 天気は約90秒ごとに変化します。</p>`;}};
+  window.renderForest=function(){oldRenderForestV4();const detail=$('weatherDetail');if(detail){const [icon,name,desc]=weatherList[safeWeatherIndex()];detail.innerHTML=`<b>${icon} ${name}</b><p>${desc} 天気は約90秒ごとに変化します。</p>`;}};
 
   // Input spam protection: only one Space/Enter chop per physical key press; ignore key-repeat.
   let lastKeyboardChop=0;
