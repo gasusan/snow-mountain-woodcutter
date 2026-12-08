@@ -49,17 +49,7 @@ const axeNames=["古い斧","鉄の斧","鋼の斧","銀の斧","氷結の斧","
 const axeCosts=[0,120,600,2500,12000,60000,300000,1500000];
 const weatherList=[["❄️","雪","普通の天気。"],["🌨️","大雪","木材の経験値 +25%。"],["☀️","晴れ","売却価格 +20%。"],["🌬️","吹雪","探索報酬 +30%。"],["🌌","オーロラ","クリティカル率 +5%。"]];
 function save(){s.lastSeen=Date.now();localStorage.setItem("snowWoodSave",JSON.stringify(s))}
-function normalizeCoreState(){
- s.logType=Number.isInteger(Number(s.logType))?Math.max(0,Math.min(woods.length-1,Number(s.logType))):0;
- const weather=Number(s.weather);s.weather=Number.isInteger(weather)&&weather>=0&&weather<10?weather:0;
- if(!Array.isArray(s.woodBy))s.woodBy=woods.map(()=>0);else{s.woodBy=s.woodBy.slice(0,woods.length);while(s.woodBy.length<woods.length)s.woodBy.push(0);}
- if(!Array.isArray(s.skills))s.skills=[];if(!Array.isArray(s.achievements))s.achievements=[];if(!Array.isArray(s.pets))s.pets=[];
- if(!s.up||typeof s.up!=="object")s.up=defaults().up;else s.up={...defaults().up,...s.up};
- if(!Number.isFinite(Number(s.combo)))s.combo=0;
- if(!Number.isFinite(Number(s.logHp))||Number(s.logHp)<=0)s.logHp=woods[s.logType].hp;else s.logHp=Number(s.logHp);
- if(!Number.isFinite(Number(s.lastSeen)))s.lastSeen=Date.now();
-}
-function load(){try{let d=JSON.parse(localStorage.getItem("snowWoodSave"));if(d&&typeof d==="object")s={...defaults(),...d,up:{...defaults().up,...(d.up||{})}}}catch(e){}normalizeCoreState()}
+function load(){try{let d=JSON.parse(localStorage.getItem("snowWoodSave"));if(d)s={...defaults(),...d,up:{...defaults().up,...d.up}}}catch(e){};s.logType=Math.max(0,Math.min(woods.length-1,Number.isInteger(Number(s.logType))?Number(s.logType):0));s.weather=Math.max(0,Math.min(weatherList.length-1,Number.isInteger(Number(s.weather))?Number(s.weather):0));if(!s.logHp||s.logHp<=0)s.logHp=woods[s.logType].hp;if(!Number.isFinite(s.lastSeen))s.lastSeen=Date.now()}
 function cost(base,lv){return Math.floor(base*Math.pow(1.48,lv))}
 function damage(){return Math.max(1,Math.floor((1+s.up.power*2+s.axe*3)*(s.skills.includes("keen")?1.1:1)*(1+s.stars*.08)))}
 function critChance(){return Math.min(75,5+s.up.crit*2+(s.skills.includes("focus")?3:0)+(s.weather===4?5:0))}
@@ -84,7 +74,7 @@ function chop(){let now=Date.now();if(now-s.lastChop<75)return;s.combo=now-s.las
 function buyUpgrade(id,fromShop=false){let u=upgrades.find(x=>x.id===id),lv=s.up[id],c=cost(u.base,lv);if(s.money<c){toast("お金が足りない！");return} s.money-=c;s.up[id]++;toast(`${u.name}を強化した！`);renderAll();save()}
 function buyAxe(){let n=s.axe+1;if(n>=axeNames.length){toast("斧は最高ランクだ！");return}let c=axeCosts[n];if(s.money<c){toast("お金が足りない！");return}s.money-=c;s.axe=n;toast(`${axeNames[n]}を手に入れた！`);renderAll();save()}
 function renderTop(){$("money").textContent=Math.floor(s.money).toLocaleString()+" G";$("wood").textContent=s.wood.toLocaleString();$("levelTop").textContent=s.level;$("totalLogs").textContent=s.totalLogs.toLocaleString();$("damage").textContent=damage().toLocaleString();$("crit").textContent=critChance()+"%";$("xp").textContent=`${s.xp.toLocaleString()} / ${xpNeed().toLocaleString()}`}
-function renderScene(){normalizeCoreState();let w=woods[s.logType];$("woodName").textContent=w.name;$("logHpText").textContent=`耐久 ${Math.max(0,s.logHp)} / ${w.hp}`;$("hpLabel").textContent=`${Math.max(0,s.logHp)} / ${w.hp}`;$("hpBar").style.width=Math.max(0,s.logHp/w.hp*100)+"%";$("combo").textContent=`🔥 ${s.combo} COMBO`;let [ico,name,desc]=weatherList[s.weather]||weatherList[0];$("weather").textContent=ico+" "+name;$("weatherLine").textContent=desc}
+function renderScene(){let w=woods[s.logType]||woods[0];$("woodName").textContent=w.name;$("logHpText").textContent=`耐久 ${Math.max(0,s.logHp)} / ${w.hp}`;$("hpLabel").textContent=`${Math.max(0,s.logHp)} / ${w.hp}`;$("hpBar").style.width=Math.max(0,s.logHp/w.hp*100)+"%";$("combo").textContent=`🔥 ${s.combo} COMBO`;let weatherIndex=Number.isInteger(Number(s.weather))&&Number(s.weather)>=0&&Number(s.weather)<weatherList.length?Number(s.weather):0;s.weather=weatherIndex;let [ico,name,desc]=weatherList[weatherIndex];$("weather").textContent=ico+" "+name;$("weatherLine").textContent=desc}
 function card(icon,name,desc,meta,button,disabled=false){return `<div class="upgrade-card"><div class="upgrade-icon">${icon}</div><div class="upgrade-copy"><b>${name}</b><p>${desc}</p><small>${meta}</small></div>${button?button:""}</div>`}
 function renderGrowth(){$("level").textContent=s.level;$("skillPoints").textContent=`スキルポイント ${s.skillPoints}`;$("xpText").textContent=`経験値 ${s.xp.toLocaleString()} / ${xpNeed().toLocaleString()}`;$("xpBar").style.width=s.xp/xpNeed()*100+"%";
  $("upgradeGrid").innerHTML=upgrades.map(u=>{let c=cost(u.base,s.up[u.id]);return card(u.icon,u.name,u.desc,`Lv.${s.up[u.id]}　次の強化 ${c.toLocaleString()} G`,`<button ${s.money<c?"disabled":""} onclick="buyUpgrade('${u.id}')">強化</button>`)}).join("");
@@ -94,7 +84,7 @@ function renderShop(){$("axeName").textContent=axeNames[s.axe];let next=s.axe+1;
  $("woodInventory").innerHTML=woods.map((w,i)=>`<div class="wood-item"><b>${w.icon} ${w.name}</b><small>${s.woodBy[i]||0}個 / ${Math.floor(w.value*saleMult())} G / 個</small></div>`).join("")}
 function sell(n){n=Math.max(0,Math.min(s.wood,Math.floor(n)));if(!n){toast("売れる薪がないよ！");return}let value=woods.reduce((a,w,i)=>a+(s.woodBy[i]||0)*Math.floor(w.value*saleMult()),0);let total=s.woodBy.reduce((a,b)=>a+b,0);let remaining=n;let earned=0;for(let i=s.woodBy.length-1;i>=0&&remaining>0;i--){let take=Math.min(remaining,s.woodBy[i]);let v=Math.floor(woods[i].value*saleMult());earned+=take*v;s.woodBy[i]-=take;remaining-=take}s.wood-=n;s.money+=earned;s.totalEarned+=earned;toast(`${n}個の薪を ${earned.toLocaleString()} G で売却！`);renderAll();save()}
 function renderForest(){$("exploreTime").textContent=Math.max(10,45-s.up.luck*2)+"秒";$("forestList").innerHTML=woods.map((w,i)=>`<div class="forest-item ${s.level<w.unlock?"locked":""}"><div><b>${w.icon} ${w.name}</b><small>${s.level<w.unlock?`レベル${w.unlock}で解放`:`耐久 ${w.hp.toLocaleString()} / 売値 ${w.value}G`}</small></div><button class="secondary" ${s.level<w.unlock?"disabled":""} onclick="selectWood(${i})">${s.logType===i?"選択中":"この木を割る"}</button></div>`).join("");
- let [ico,name,desc]=weatherList[s.weather]||weatherList[0];$("weatherDetail").innerHTML=`<b>${ico} ${name}</b><p>${desc} 天気は一定時間ごとに変化するよ。</p>`;let running=s.exploreEnd>Date.now();$("exploreBtn").disabled=running;$("exploreBtn").textContent=running?"探索中…":"探索に出発";if(running){let pct=(Date.now()-s.exploreStart)/(s.exploreEnd-s.exploreStart)*100;$("exploreBar").style.width=pct+"%";$("exploreStatus").textContent="探索中…"}else{$("exploreBar").style.width="0%";$("exploreStatus").textContent="準備完了"}}
+ let [ico,name,desc]=weatherList[s.weather];$("weatherDetail").innerHTML=`<b>${ico} ${name}</b><p>${desc} 天気は一定時間ごとに変化するよ。</p>`;let running=s.exploreEnd>Date.now();$("exploreBtn").disabled=running;$("exploreBtn").textContent=running?"探索中…":"探索に出発";if(running){let pct=(Date.now()-s.exploreStart)/(s.exploreEnd-s.exploreStart)*100;$("exploreBar").style.width=pct+"%";$("exploreStatus").textContent="探索中…"}else{$("exploreBar").style.width="0%";$("exploreStatus").textContent="準備完了"}}
 function selectWood(i){if(s.level<woods[i].unlock)return;s.logType=i;s.logHp=woods[i].hp;renderAll();toast(`${woods[i].name}に切り替えた！`);save()}
 function explore(){if(s.exploreEnd>Date.now())return;let secs=Math.max(10,45-s.up.luck*2);s.exploreStart=Date.now();s.exploreEnd=Date.now()+secs*1000;toast("雪山の探索に出発！");renderForest();save()}
 function finishExplore(){if(!s.exploreEnd||Date.now()<s.exploreEnd)return;let coins=Math.floor((30+s.level*8+s.up.luck*12)*(1+s.stars*.05)*(s.weather===3?1.3:1)*(s.skills.includes("scout")?1.2:1));let roll=Math.random();let reward=`${coins} G`;s.money+=coins;s.explores++;if(roll<.28){let idx=Math.min(woods.length-1,Math.floor(Math.random()*Math.max(1,s.found+1)));if(s.level>=woods[idx].unlock){s.wood++;s.woodBy[idx]++;reward+=`、${woods[idx].name}を発見！`;s.found=Math.max(s.found,idx+1)}}if(roll>.88){s.skillPoints++;reward+="、スキルポイント +1"}s.exploreEnd=0;s.exploreStart=0;s.dailyProgress+=2;toast("探索完了！ "+reward);checkAchievements();renderAll();save()}
@@ -120,19 +110,21 @@ $("exportBtn").onclick=()=>modal(`<h2>セーブコード</h2><p>このコード�
 $("importBtn").onclick=()=>modal(`<h2>セーブコード読み込み</h2><p>現在のセーブデータは上書きされます。</p><textarea id="loadCode" placeholder="セーブコードを貼り付け"></textarea><button class="primary" onclick="importSave()">読み込む</button>`);
 function importSave(){try{s={...defaults(),...JSON.parse(decodeURIComponent(escape(atob($("loadCode").value.trim()))))};if(window.ensureWoodcutterV4)window.ensureWoodcutterV4();save();closeModal();renderAll();toast("セーブデータを読み込んだ！")}catch(e){toast("コードが正しくないみたい…")}}
 $("resetBtn").onclick=()=>{if(confirm("本当に最初からやり直す？セーブデータも消えるよ。")){localStorage.removeItem("snowWoodSave");s=defaults();if(window.ensureWoodcutterV4)window.ensureWoodcutterV4();renderAll();save();toast("新しい木こり生活の始まり！")}};
-// Public bridge is registered before the first render so cloud.js can always access it.
+// Public bridge for the cloud-save module. The actual game state remains private to this script.
 window.getWoodcutterSave = () => JSON.parse(JSON.stringify(s));
 window.applyCloudSave = (data) => {
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("セーブデータが正しくありません");
+  if (!data || typeof data !== "object") throw new Error("セーブデータが正しくありません");
   const base = defaults();
   s = { ...base, ...data, up: { ...base.up, ...(data.up || {}) } };
-  normalizeCoreState();
   if (window.ensureWoodcutterV4) window.ensureWoodcutterV4();
-  normalizeCoreState();
+  s.logType = Math.max(0, Math.min(woods.length - 1, Number(s.logType) || 0));
+  if (!Array.isArray(s.woodBy)) s.woodBy = woods.map(() => 0);
+  if (!Array.isArray(s.pets)) s.pets = [];
+  if (!Array.isArray(s.skills)) s.skills = [];
+  if (!Array.isArray(s.achievements)) s.achievements = [];
   save(); renderAll();
 };
 
 load();chooseWood();renderAll();
 if(s.dailyDay!==new Date().toDateString()){s.dailyDay=new Date().toDateString();s.dailyClaim=false;s.dailyProgress=0}
 setInterval(()=>window.tick?window.tick():tick(),1000);setInterval(()=>{if(window.changeWeather)window.changeWeather();else{s.weather=(s.weather+1)%weatherList.length;renderScene();renderForest();save()}},90000);
-
