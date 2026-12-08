@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const status = (msg) => { const el=$('cloudStatus'); if(el) el.textContent=msg; };
   const message = (msg) => { const el=$('cloudMessage'); if(el) el.textContent=msg; };
-  const localSave = () => { if (typeof window.getWoodcutterSave !== 'function') throw new Error('ゲーム本体のセーブ機能を初期化できません。ページを再読み込みしてください。'); return window.getWoodcutterSave(); };
+  const localSave = () => { if (typeof window.getWoodcutterSave !== 'function') throw new Error('ゲームのセーブ機能がまだ準備できていません。'); return window.getWoodcutterSave(); };
   const pendingKey = 'snowWoodCloudPending';
   let user=null, client=null, busy=false, pending=false, timer=null, lastCloudAt=null, syncing=false, nextRetryAt=0;
   try{pending=localStorage.getItem(pendingKey)==='1'}catch(e){}
@@ -48,7 +48,7 @@
     markPending();
     if(!user||!navigator.onLine||timer)return;
     delay=Math.max(delay,nextRetryAt-Date.now());
-    timer=setTimeout(async()=>{timer=null;if(!user||!navigator.onLine)return;try{await writeCloud(localSave());}catch(e){message(`クラウド同期を保留しました：${e.message}`);}},delay);
+    timer=setTimeout(async()=>{timer=null;if(!user||!navigator.onLine)return;await writeCloud(localSave());},delay);
   }
   async function syncAfterLogin(){
     const remote=await getProfile();
