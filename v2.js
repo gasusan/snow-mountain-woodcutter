@@ -1,3 +1,4 @@
+window.__SMW_V2_BUILD__='6.0.9';
 /* Snow Mountain Woodcutter v2.0 enhancements */
 (()=>{
 const $=id=>document.getElementById(id);

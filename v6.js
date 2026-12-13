@@ -1,3 +1,4 @@
+window.__SMW_V6_BUILD__='6.0.9';
 /* Snow Mountain Woodcutter v6.0 - Seasonal World & Endgame Systems
    Additive migration: all new progress lives under save.v6; existing v5/v4 fields remain intact. */
 (() => {

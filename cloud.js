@@ -1,3 +1,4 @@
+window.__SMW_CLOUD_BUILD__='6.0.9';
 (() => {
   const $ = (id) => document.getElementById(id);
   const status = (msg) => { const el=$('cloudStatus'); if(el) el.textContent=msg; };

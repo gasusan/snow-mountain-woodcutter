@@ -1,3 +1,4 @@
+window.__SMW_V5_BUILD__='6.0.9';
 /* Snow Mountain Woodcutter v5.0 - World Expansion
    Additive systems only. Existing save fields and cloud account schema are preserved. */
 (() => {
